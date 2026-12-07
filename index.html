@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Korean Rice Market Isolation – Supply Policy Simulator (LESE412)</title>
+<style>
+:root{--ink:#1f2937;--mut:#6b7280;--line:#e5e7eb;--bg:#f6f7f9;--card:#fff;--acc:#0f766e;--cs:#dc2626;--ps:#16a34a;--g:#2563eb;--dwl:#7c3aed}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:#0f3d3a;color:#fff;padding:14px 22px}header h1{margin:0;font-size:18px}header p{margin:2px 0 0;font-size:12.5px;opacity:.85}
+.wrap{display:grid;grid-template-columns:330px 1fr;gap:16px;padding:16px;max-width:1500px;margin:auto}
+@media(max-width:980px){.wrap{grid-template-columns:1fr}}
+.side{position:sticky;top:8px;align-self:start;max-height:calc(100vh - 16px);overflow:auto}
+@media(max-width:980px){.side{position:static;max-height:none}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+.card h3{margin:0 0 8px;font-size:14px}.card h4{margin:12px 0 6px;font-size:13px}
+label{display:block;font-size:12.5px;color:var(--mut);margin-top:10px}
+.row{display:flex;align-items:center;gap:8px}.row input[type=range]{flex:1}
+.val{min-width:64px;text-align:right;font-weight:600;color:var(--ink)}
+input[type=number],select{width:100%;padding:5px 7px;border:1px solid #d1d5db;border-radius:6px;font-size:13px}
+button{cursor:pointer;border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:5px 9px;font-size:12.5px}
+button:hover{background:#f1f5f9}button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.tabs button{padding:8px 14px;font-weight:600}
+.pane{display:none}.pane.show{display:block}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;text-align:right}
+th{background:#f3f4f6;text-align:center}td:first-child,th:first-child{text-align:left}td.l{text-align:left}
+tr.hl td{background:#f0fdfa;font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px}.kpi small{color:var(--mut);display:block;font-size:11.5px}.kpi b{font-size:18px}
+.sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.note{font-size:12px;color:var(--mut)}.warn{background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:8px 10px;font-size:12.5px;margin:8px 0}
+.ok{color:#15803d;font-weight:600}.bad{color:#b91c1c;font-weight:600}
+.switch{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink);margin-top:0;cursor:pointer}
+.chips label{display:inline-flex;gap:4px;align-items:center;margin:0 10px 0 0;color:var(--ink)}
+svg text{font-family:inherit}pre{background:#f3f4f6;padding:10px;border-radius:8px;overflow:auto;font-size:12.5px}
+ul{margin:6px 0 6px 18px;padding:0}
+.w3grid{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:14px;align-items:start}.w3side{position:sticky;top:10px}.w3side table{width:100%;font-size:13px}.w3side td,.w3side th{padding:6px 8px}.w3side .u{font-size:11px;color:#6b7280;margin:0 0 4px}@media(max-width:900px){.w3grid{grid-template-columns:1fr}.w3side{position:static}}
+</style></head><body>
+<header><h1>Korean Rice: Market Isolation &amp; Public Purchase — Supply Policy Simulator</h1>
+<p>LESE412 Food and Agricultural Price Analysis (Fall 2026) · User: MAFRA grain-policy official / NABO budget analyst · Static linear model at the farm-gate (milled rice) level, baseline year 2024</p></header>
+<div class="wrap">
+<aside class="side"><div class="card" id="controls">
+<h3>Policy &amp; parameters</h3>
+<label>Policy is set by</label>
+<div class="btns" id="modeBtns"><button data-m="price">Support price (% above P*)</button><button data-m="qty" class="on">Government purchase (kt)</button></div>
+<div id="lvlPrice" style="display:none"><label>Support price above baseline</label><div class="row"><input type="range" id="pct" min="0" max="25" step="0.5" value="10"><span class="val" id="pctV"></span></div></div>
+<div id="lvlQty"><label>Government purchase Qg (thousand t)</label><div class="row"><input type="range" id="qg" min="0" max="1000" step="5" value="200"><span class="val" id="qgV"></span></div></div>
+
+<h4>Elasticity presets</h4>
+<div class="btns" id="presetBtns">
+<button data-p="sr">Short run (ε=0.10)</button><button data-p="lr">Long run (ε=0.30)</button><button data-p="alt">Alt. demand (η=−0.214 retail → derived)</button><button data-p="reset">Team base (200 kt, ε=0.10, no storage)</button></div>
+<p class="note" style="margin:4px 0 0">Short/Long run presets reset η to −0.54 (farm level). The Alt. preset uses a retail elasticity, so it switches on derived demand automatically.</p>
+<label>Demand elasticity η (own-price)</label><div class="row"><input type="range" id="eta" min="-1" max="-0.1" step="0.01" value="-0.54"><span class="val" id="etaV"></span></div>
+<label>Supply elasticity ε</label><div class="row"><input type="range" id="eps" min="0.02" max="1" step="0.01" value="0.10"><span class="val" id="epsV"></span></div>
+<label class="switch"><input type="checkbox" id="derOn"> Treat η as a retail elasticity → use derived demand ηa = Sa·η − (1−Sa)·σ</label>
+<label>Farm-to-retail price share Sa (farm-gate ÷ retail)</label><div class="row"><input type="range" id="sa" min="0.7" max="0.95" step="0.001" value="0.872"><span class="val" id="saV"></span></div>
+<div id="derBox" style="display:none"><label>Substitution σ (marketing inputs)</label><div class="row"><input type="range" id="sig" min="0" max="1" step="0.05" value="0"><span class="val" id="sigV"></span></div></div>
+
+<h4>Storage cost</h4>
+<label class="switch"><input type="checkbox" id="storOn"> <b>Include storage cost (보관료 고려)</b></label>
+<div id="storBox" style="display:none">
+<label>Storage fee (KRW per ton per day)</label><input type="number" id="fee" value="165" step="0.1">
+<label>Storage insurance (KRW per ton per day)</label><input type="number" id="ins" value="1.96" step="0.01">
+<label>Holding period (days)</label><input type="number" id="days" value="365" step="1" min="0">
+<div class="note" style="margin-top:6px">Default basis: Eulji-class (을지) grade-1 warehouse, ton-bag storage, 165.0 + 1.96 = 166.96 KRW/ton/day (MAFRA 정부관리양곡 처리요율표, 2024). The rate table is quoted per ton <b>per day</b>, so cost = Qg × 166.96 × days.</div></div>
+<label>Display units for money</label>
+<select id="unit"><option value="1e9">KRW billion</option><option value="1e8">KRW 100 million (억원)</option><option value="1e12">KRW trillion</option></select>
+</div></aside>
+<main>
+<div class="tabs" id="tabs"><button data-t="t1" class="on">1 · Policy &amp; Market</button><button data-t="t2">2 · Policy Simulator</button><button data-t="t3">3 · Welfare Results</button><button data-t="t4">4 · Method &amp; Sources</button></div>
+<section class="pane show" id="t1">
+<div class="card"><h3>The policy: market isolation and public stockholding</h3>
+<p><b>Question for the user:</b> Under the revised Grain Management Act (in force 27 Aug 2026), what does it cost the budget when the government buys surplus rice, who gains and who loses, and how does the answer change once farmers adjust their planting?</p>
+<ul>
+<li><b>Goal.</b> Market isolation (시장격리) removes harvest-season surplus to stop price collapses (a price-support policy). Public stockholding (공공비축) is a regular 350–450 kt purchase for food security. Both absorb volume the same way, so the model treats them as one purchase quantity Qg.</li>
+<li><b>How it works.</b> Early October: the statistics agency publishes expected output → MAFRA compares it with expected demand → the Grain Supply-Demand Committee decides volume and method → purchases through NH cooperatives and RPCs during harvest (Oct–Dec) → years of storage → low-price disposal (processing, feed, ethanol, aid).</li>
+<li><b>Revised Act trigger.</b> Purchase becomes mandatory if output exceeds new-crop demand by ≥ 3 %, or the harvest (or lean-season) price is ≥ 5 % below the normal-year price (average of the last 5 years excluding the highest and lowest) (KREI 현안분석 92). For the 2026 crop the surplus was ~60 kt (~1.7 %), so no mandatory purchase was triggered.</li>
+<li><b>Price rule.</b> The government fixes the quantity, not a price floor; the unit price follows the harvest-season market price. The model works either way: a quantity shock or an implied support price.</li>
+<li><b>Who runs and pays.</b> MAFRA decides; local governments, NH, RPCs and aT purchase and store. 2026 paddy purchase funds: KRW 3.9 trillion (government 1.4, NH 2.5).</li>
+<li><b>Size (2024 base year).</b> Market isolation 200 kt + public stockholding 360 kt = 560 kt; interim payment KRW 40,000 per 40 kg paddy.</li></ul></div>
+
+<div class="card"><h3>Market structure</h3><ul>
+<li><b>Value chain:</b> farm → RPC/NH (drying, storage, milling) → wholesale/distribution → consumer. The policy acts at the farm-gate (milled-rice) level.</li>
+<li><b>Farm share:</b> the model price is the farm-gate milled-rice price (산지쌀값). In 2024 the marketing margin (retail − farm-gate) was 12.8 % of the retail price (MAFRA data, 경향신문 2025-10-13) → Sa = 0.872, so farm price +10 % ≈ retail +8.7 %. KREI (이슈+ 44) shows a similar ratio of 0.916 for Oct 2025. The aT paddy-basis ratio of 25.9 % (Sa = 0.741) includes milling and RPC margins and is kept only as the lower end of the range.</li>
+<li><b>Trade:</b> low-tariff TRQ 408,700 t at 5 %; 513 % above quota. Some out-of-quota commercial imports occurred in 2015–16, so a <i>closed economy</i> is a simplifying assumption (imports = 0 in the model).</li>
+<li><b>Competition:</b> many small farmers are price takers. Regional RPC CR4/HHI are not published, so buyer power is assumed absent. Limits: RPC buying power, expectation effects of intervention, carry-over stocks.</li>
+<li><b>Perishability/storage:</b> rice is storable; government-held rice is stored for years before disposal, which is why storage cost matters.</li></ul></div>
+
+<div class="card"><h3>Baseline (one table)</h3>
+<table><tr><th>Item</th><th>Value (2024)</th><th>Unit</th><th>Source</th></tr>
+<tr><td>Farm-gate price P*</td><td>186,532 (= 2,331.65)</td><td>KRW/80 kg (KRW/kg), 2024 annual avg</td><td class="l">MAFRA data to Rep. 윤준병 (더팩트 2025-10-14); 2024 retail average 213,980</td></tr>
+<tr><td>Production Q*</td><td>3,585</td><td>thousand t</td><td class="l">Statistics Korea, 2024 rice production survey (2024-11-15)</td></tr>
+<tr><td>Paddy area / yield</td><td>697,713 / 514</td><td>ha / kg per 10a</td><td class="l">Statistics Korea, 2024 rice production survey</td></tr>
+<tr><td>Consumption: per capita / household purchases</td><td>55.8 kg (2025: 53.9) / 1,254</td><td>kg/yr / thousand t</td><td class="l">Statistics Korea grain consumption survey; KREI 이슈+ 44 (2025-12)</td></tr>
+<tr><td>Farm-to-retail share Sa</td><td>0.872</td><td>share</td><td class="l">186,532 ÷ 213,980 (same MAFRA data); margin 12.8 % of retail (경향신문 2025-10-13)</td></tr>
+<tr><td>Government purchases (stocks added)</td><td>200 isolation + 360 public stockholding</td><td>thousand t</td><td class="l">MAFRA press release (2024-10-16)</td></tr>
+<tr><td>Imports / border</td><td>TRQ 408,700 t at 5 %, 513 % above quota</td><td>t</td><td class="l">USDA FAS (2015); imports set to 0 in the model</td></tr>
+<tr><td>Households</td><td>22,997</td><td>thousand</td><td class="l">Statistics Korea, 2024 Population and Housing Census</td></tr></table></div>
+
+<div class="card"><h3>Rice output, harvest-season price and government purchases</h3>
+<div id="histChart"></div>
+<p class="note">Bars: production (kt). Line: harvest-season (Oct–Dec) average farm-gate price, KRW/80 kg. Each value matches the public-stockholding purchase price through MAFRA's formula (price − milling fee) × 40/80 × 72 %: 2015 152,158 (KREI); 2022 ≈186,566 (2023's +8.7 % back-calculated; purchase price 64,530); 2023 202,797 (70,120); 2024 184,700 (KREI 이슈+ 44; 63,510); 2025 230,940 (80,160, +25.0 %). Purple labels: market isolation by crop year (kt). 2017: 370. 2021: about 370 in three rounds (144 bought Feb 2022, 126 added Apr 2022, 100 in Oct 2022). 2022: 350 of the 2022 crop (450 in the 2022 harvest including 100 of the 2021 crop), plus 450 public stockholding. 2023: isolation was put on hold; the grey "(200)" is 200 kt bought after harvest in four rounds for food aid etc., not market isolation. 2024: 200 (including 105 pre-harvest). 2026 price not yet determined.</p></div>
+</section>
+
+<section class="pane" id="t2">
+<div class="cards" id="kpis2"></div>
+<div class="card"><h3>Supply–demand diagram with the policy</h3>
+<div class="chips"><label><input type="checkbox" id="zoom2" checked> Zoom axes (truncated)</label></div>
+<div id="dia2"></div></div>
+<div class="card"><h3>Prices and quantities</h3><div id="tblPQ"></div></div>
+<div class="card"><h3>Every elasticity and parameter used</h3><div id="tblEl"></div></div>
+</section>
+
+<section class="pane" id="t3">
+<div class="card"><h3>Welfare areas on the diagram</h3>
+<div class="chips">
+<label><input type="checkbox" id="sCS" checked><span class="sw" style="background:var(--cs)"></span>ΔCS</label>
+<label><input type="checkbox" id="sPS" checked><span class="sw" style="background:var(--ps)"></span>ΔPS</label>
+<label><input type="checkbox" id="sG" checked><span class="sw" style="background:var(--g)"></span>G</label>
+<label><input type="checkbox" id="sDWL" checked><span class="sw" style="background:var(--dwl)"></span>DWL</label>
+<label><input type="checkbox" id="zoom3" checked> Zoom axes (truncated)</label></div>
+<div class="w3grid"><div style="min-width:0"><div id="dia3"></div>
+<div id="diaNote" class="note"></div></div>
+<div class="w3side"><div id="sideW"></div></div></div>
+<h4>Welfare results (values behind the diagram)</h4>
+<div id="tblW"></div>
+<div class="btns"><button id="csvBtn">Download table as CSV</button></div>
+</div>
+<div class="card"><h3>Who gains, who loses, who pays</h3><div id="who"></div></div>
+<div class="card"><h3>Household effect (budget share × % retail price change)</h3><div id="hh"></div></div>
+<div class="card"><h3>Short run vs long run (same policy level)</h3><div id="srlr"></div></div>
+<div class="card"><h3>Sensitivity: supply elasticity × support price</h3>
+<div class="row"><select id="sensM" style="max-width:300px"></select></div><div id="sens" style="margin-top:8px"></div>
+<p class="note">Always computed in support-price mode, with the current demand elasticity, resale value and storage setting. With storage off, v = 0 and η = −0.54, the "Government cost G" table reproduces the research file's 4×3 table.</p></div>
+</section>
+
+<section class="pane" id="t4">
+<div class="card"><h3>Model and equations</h3>
+<pre>Calibration (linear, at P*, Q*; units KRW/kg, kg)
+  Demand  Qd = a − bP,  b = −η·Q*/P*,  a = Q* + bP*
+  Supply  Qs = c + dP,  d = ε·Q*/P*,    c = Q* − dP*
+Policy as a quantity wedge (government buys Qg at the support price Ps)
+  Market clearing: Qs(Ps) − Qd(Ps) = Qg  →  ΔP = Qg/(b+d),  Ps = P* + ΔP
+  Given Ps: Qg = (b+d)·ΔP.   Qd' = Qd(Ps),  Qs' = Qs(Ps)
+Welfare
+  ΔCS = −ΔP·(Q* + Qd')/2          ΔPS = +ΔP·(Q* + Qs')/2
+  G   = (Ps − v)·Qg  [+ Qg(t)·(storage fee + insurance)·days  if storage is on]
+  ΔW  = ΔCS + ΔPS − G             DWL = −ΔW   (disposal revenue assumed 0)
+  Transfer efficiency TE = ΔPS / (G − ΔCS)
+  Lecture 11 slide 6 areas: a = ΔP·Qd', b = ½ΔP(Q*−Qd'), c = ½ΔP(Qs'−Qd'), d = ½ΔP(Qs'−Q*), e = P*·Qg
+    ΔCS = −(a+b), ΔPS = a+b+c, G = b+c+d+e, DWL = b+d+e = Qg·(P* + ΔP/2)  (v = 0, storage off)
+Derived demand (if η is a retail elasticity)
+  ηa = Sa·η − (1 − Sa)·σ ;   retail price change ≈ Sa × farm price change
+Household burden = rice budget share × % retail price change</pre>
+<h4>Assumptions</h4><ul>
+<li>Default scenario: the 2024 market-isolation volume of 200 kt. The 360 kt public stockholding is treated as already reflected in the 2024 baseline price (P*, Q*) and is not added as a separate shock, to avoid double counting. Consequently the model shows the effect of the additional isolation, not of total government intervention; a no-policy price is not estimated. The 560 kt button shows total government absorption as an upper-bound case.</li>
+<li>Closed economy; competitive buyers; static single-year model (no carry-over stocks or expectations).</li>
+<li>Government disposal revenue = 0, so G is an upper bound on the net cost and DWL is an upper bound on the efficiency loss.</li>
+<li>Storage cost is added to G and counts fully as a resource cost (DWL); it does not change prices or quantities.</li>
+<li>The storage rate applies to the whole purchase for the chosen holding period. The default rate (165.0 + 1.96) is the paddy (벼) rate in the 2024 table, while this model works at milled-rice level; the rate is applied as is, without a paddy-to-milled conversion (a simplification).</li>
+<li>η = −0.54 and ε = 0.30 are FAPRI-ISU parameters reported in Soon et al. (2019), Table 1, where the price is the domestic rice price (2,293 KRW/kg), close to the farm-gate level; the paper does not state the market level or horizon. The retail alternative (−0.214) is always used through derived demand.</li></ul>
+<h4>Validation 1: Lecture 11, slide 6 (support price with government purchases)</h4><div id="valid11"></div>
+<h4>Validation 2: research-file hand calculation (price +10 %, η = −0.54, storage off, v = 0)</h4><div id="valid"></div>
+<h4>Reality check (2024 baseline)</h4><div id="reality"></div></div>
+<div class="card"><h3>Sources</h3><ul>
+<li>Soon, Westhoff &amp; Thompson (2019), <i>J. of Agricultural and Applied Economics</i> 51(3): 434–449, Table 1 — demand −0.54, supply 0.3 (source in the paper: FAPRI-ISU).</li>
+<li>곽대영·한석호 (Kwak &amp; Han) (2023), "Policy evaluation of the rice market isolation system and production adjustment system", <i>농업과학연구 (Korean Journal of Agricultural Science)</i> 50(4): 629–643 — Table 2 acreage elasticity 0.100 (short-run preset), adjustment 0.109; Table 5 consumer-price demand −0.214; Table 3 harvest-price flexibility 1.116.</li>
+<li>사공용 (2006), 「수입 시판될 쌀 소비자가격의 사전적 추정」, <i>농촌경제</i> 29(1): 31–47 — KREI-ASMO supply elasticity 0.2 (short-run upper bound).</li>
+<li>조영수·이대섭·김태훈·박상미 (2008), 「농업부문 전망모형 KREI-ASMO 2008 운용·개발 연구」, KREI M92 — rice acreage elasticity 0.16, demand −0.14 (consumer price).</li>
+<li>Soon, Westhoff, Han &amp; Thompson (2019), <i>Journal of Rural Development</i> 42 (Special Issue): 19–41 — KREI-KASMO base demand elasticity −0.29.</li>
+<li>Gardner, B.L. (1975), "The Farm-Retail Price Spread in a Competitive Food Industry", <i>American Journal of Agricultural Economics</i> 57(3): 399–409 — derived-demand framework.</li>
+<li>MAFRA purchase-price records: 2015 (KREI 농정이슈 2016-01-18, 152,158); 2022 (이투데이 2023-01-05, 64,530); 2023 (MAFRA 2024-09-05, 202,797 and 70,120; +8.7 %); 2025 (매일경제 2026-01-05, 80,160; 2024: 63,510).</li>
+<li>김종진·김종인·조남욱 (2017), KREI harvest-price model — 1 % supply ↑ → 0.55 % price ↓ (cross-check; this linear model gives a larger response, so price and DWL results lean toward an upper bound).</li>
+<li>MAFRA data reported by 경향신문 (2025-10-13): 2024 rice marketing margin 12.8 % of retail (Sa = 0.872); KREI 이슈+ 44, 「쌀 수급 및 가격 동향」 (2025-12): household rice purchases 1,254 kt (2024), Oct 2025 farm-gate and retail prices; aT distribution cost ratio 25.9 % (lower bound).</li>
+<li>Statistics Korea: 2024 rice production survey; 2024 Q4 household survey (quintile spending); 2024 Population and Housing Census (22,997 thousand households).</li>
+<li>MAFRA press releases: 2024-10-16 (200 kt isolation, 360 kt stockholding); 2022-10-07 (450 kt isolation: 350 kt of 2022 crop + 100 kt of 2021 crop); 2022-04-27 (2021 crop, 126 kt added); 뉴시스 2022-09-25 (government expected up to +18 %); 뉴시스 2023-10-06 (2023 isolation on hold); 뉴시스 2022-10-16 (900 kt: KRW 500 billion a year in management and storage).</li>
+<li>Yu, J. (2026), LESE412 Lecture 11 「Supply Policy Analysis」, slides 5–7 and 14.</li>
+<li>MAFRA, <i>정부관리양곡 처리요율표</i> (2024-02-01), storage fee and insurance, unit: KRW per day per ton.</li></ul>
+<p class="note">All numbers on this page come from code run in the browser; no AI model is called.</p></div>
+</section>
+</main></div>
+<script>
+/*MODEL_START*/
+const BASE = { P0: 186532/80, Q0: 3585, Sa: 0.872 }; // KRW/kg ; thousand t (kt)
+function compute(o){
+  // o: {P0,Q0,eta,eps,mode,pct,qgKt,stor:{on,fee,ins,days}}
+  const Q = o.Q0*1e6;                       // kg
+  const b = -o.eta*Q/o.P0, d = o.eps*Q/o.P0; // kg per (KRW/kg)
+  let dP, Qg;
+  if(o.mode==='price'){ dP = o.P0*o.pct/100; Qg = (b+d)*dP; }
+  else { Qg = o.qgKt*1e6; dP = Qg/(b+d); }
+  const Ps = o.P0+dP, Qd = Q-b*dP, Qs = Q+d*dP;
+  const dCS = -dP*(Q+Qd)/2, dPS = dP*(Q+Qs)/2;
+  const v = o.v||0;
+  const purchase = (Ps-v)*Qg;               // Lecture 11 slide 6: resale at v cuts G to (Ps-v)(Qs-Qd)
+  const storage = o.stor.on ? (Qg/1000)*(o.stor.fee+o.stor.ins)*o.stor.days : 0;
+  const G = purchase+storage;
+  const dW = dCS+dPS-G, DWL = -dW;
+  const TE = dPS/(G-dCS);
+  return {Q,b,d,dP,Qg,Ps,Qd,Qs,dCS,dPS,purchase,storage,G,dW,DWL,TE,pctP:dP/o.P0*100};
+}
+/*MODEL_END*/
+if(typeof module!=='undefined') module.exports={compute,BASE};
+const $=id=>document.getElementById(id);
+const S={mode:'qty',pct:10,qg:200,eta:-0.54,eps:0.10,derOn:false,sa:0.872,sig:0,storOn:false,fee:165,ins:1.96,days:365,v:0,unit:1e9,hhAuto:true,
+  hh:[{n:'Income quintile 1 (lowest)',spend:130.7,food:289810,share:null},{n:'Income quintile 5 (highest)',spend:494.9,food:632002,share:null}]};
+const FOOD_AVG=440518; // KOSIS 2024 annual, all households: food & non-alcoholic beverages, KRW/month
+// household rice spending estimate: KREI household purchases 1,254 kt (2024) x retail price (P*/Sa) / 22,997 thousand households / 12
+const riceSpendMonth=()=>1254e6*(BASE.P0/S.sa)/22.997e6/12; // KRW per household per month
+const nf=(x,d=1)=>(isFinite(x)?x:0).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const unitName=()=>({1e9:'KRW billion',1e8:'KRW 100 million',1e12:'KRW trillion'})[S.unit];
+const M=x=>nf(x/S.unit,S.unit===1e12?3:1);
+const etaEff=()=>S.derOn? S.sa*S.eta-(1-S.sa)*S.sig : S.eta;
+function par(ov={}){const o={P0:BASE.P0,Q0:BASE.Q0,eta:etaEff(),eps:S.eps,mode:S.mode,pct:S.pct,qgKt:S.qg,v:S.v,stor:{on:S.storOn,fee:S.fee,ins:S.ins,days:S.days}};return Object.assign(o,ov);}
+function run(ov){const o=par(ov);return [compute(o),o];}
+
+/* ---------- diagram ---------- */
+function diagram(r,o,zoom,sh){
+  const W=780,H=480,L=74,R=24,T=18,B=58,pw=W-L-R,ph=H-T-B;
+  const q=v=>v/1e6, Q0=o.Q0, bk=r.b/1e6, dk=r.d/1e6, Qd=q(r.Qd), Qs=q(r.Qs);
+  let x0,x1,y0,y1;
+  if(zoom){x0=Math.min(Q0*0.85,Qd*0.97);x1=Math.max(Q0*1.15,Qs*1.03);y0=o.P0*0.78;y1=Math.max(o.P0*1.25,r.Ps*1.08);}
+  else{x0=0;x1=Math.max(Q0*1.35,Qs*1.05);y0=0;y1=Math.max(o.P0*1.4,r.Ps*1.1);}
+  const sx=v=>L+(v-x0)/(x1-x0)*pw, sy=v=>T+ph-(v-y0)/(y1-y0)*ph;
+  const Dq=p=>Q0-bk*(p-o.P0), Sq=p=>Q0+dk*(p-o.P0);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:860px;background:#fff;border:1px solid #e5e7eb;border-radius:8px"><defs><clipPath id="cp${zoom?1:0}"><rect x="${L}" y="${T}" width="${pw}" height="${ph}"/></clipPath>
+  <pattern id="hat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="#2563eb" opacity=".35"/></pattern></defs>`;
+  for(let i=0;i<=5;i++){const xv=x0+(x1-x0)*i/5,yv=y0+(y1-y0)*i/5;
+    s+=`<line x1="${sx(xv)}" y1="${T}" x2="${sx(xv)}" y2="${T+ph}" stroke="#eef0f3"/><text x="${sx(xv)}" y="${T+ph+16}" font-size="11" text-anchor="middle" fill="#6b7280">${nf(xv,0)}</text>`;
+    s+=`<line x1="${L}" y1="${sy(yv)}" x2="${L+pw}" y2="${sy(yv)}" stroke="#eef0f3"/><text x="${L-6}" y="${sy(yv)+4}" font-size="11" text-anchor="end" fill="#6b7280">${nf(yv,0)}</text>`;}
+  s+=`<g clip-path="url(#cp${zoom?1:0})">`;
+  const P=(a,b)=>`${sx(a)},${sy(b)}`;
+  if(sh.cs) s+=`<polygon points="${P(x0,o.P0)} ${P(Q0,o.P0)} ${P(Qd,r.Ps)} ${P(x0,r.Ps)}" fill="#dc2626" opacity=".35"/>`;
+  if(sh.ps) s+=`<polygon points="${P(x0,o.P0)} ${P(Q0,o.P0)} ${P(Qs,r.Ps)} ${P(x0,r.Ps)}" fill="#16a34a" opacity=".30"/>`;
+  if(sh.g) s+=`<rect x="${sx(Qd)}" y="${sy(r.Ps)}" width="${Math.max(sx(Qs)-sx(Qd),0)}" height="${Math.max(sy(y0)-sy(r.Ps),0)}" fill="#2563eb" fill-opacity=".28" stroke="#2563eb" stroke-dasharray="4 3"/>`;
+  // DWL = b + d + e (Lecture 11 slide 6): area under demand from Qd' to Q* plus area under supply from Q* to Qs'
+  if(sh.dwl) s+=`<polygon points="${P(Qd,y0)} ${P(Qs,y0)} ${P(Qs,r.Ps)} ${P(Q0,o.P0)} ${P(Qd,r.Ps)}" fill="#7c3aed" opacity=".38"/>`;
+  s+=`<line x1="${L}" y1="${sy(o.P0)}" x2="${L+pw}" y2="${sy(o.P0)}" stroke="#6b7280" stroke-dasharray="4 3"/>`;
+  s+=`<line x1="${L}" y1="${sy(r.Ps)}" x2="${L+pw}" y2="${sy(r.Ps)}" stroke="#111827" stroke-dasharray="4 3"/>`;
+  [[Qd,"Qd′"],[Q0,"Q*"],[Qs,"Qs′"]].forEach(([v])=>{s+=`<line x1="${sx(v)}" y1="${sy(y0)}" x2="${sx(v)}" y2="${sy(Math.min(v===Q0?o.P0:r.Ps,y1))}" stroke="#9ca3af" stroke-dasharray="2 3"/>`;});
+  s+=`<line x1="${sx(Dq(y1))}" y1="${sy(y1)}" x2="${sx(Dq(y0))}" y2="${sy(y0)}" stroke="#1d4ed8" stroke-width="2.5"/>`;
+  s+=`<line x1="${sx(Sq(y0))}" y1="${sy(y0)}" x2="${sx(Sq(y1))}" y2="${sy(y1)}" stroke="#c2410c" stroke-width="2.5"/>`;
+  if(sh.letters){const Ps=r.Ps,P0=o.P0,lb=(x,y,t)=>`<text x="${sx(x)}" y="${sy(y)+4}" font-size="13" font-weight="700" text-anchor="middle" fill="#111827">${t}</text>`;
+    s+=lb((x0+Qd)/2,(P0+Ps)/2,'a')+lb((2*Qd+Q0)/3,(2*P0+Ps)/3,'b')+lb((Qd+Qs+Q0)/3,(2*Ps+P0)/3,'c')+lb((Q0+2*Qs)/3,(2*P0+Ps)/3,'d')+lb((Qd+Qs)/2,(y0+P0)/2,'e');}
+  s+=`</g>`;
+  s+=`<rect x="${L}" y="${T}" width="${pw}" height="${ph}" fill="none" stroke="#9ca3af"/>`;
+  // labels
+  const ly=sy(Math.max(Math.min(o.P0*0.93+ (y1-y0)*0,y1),y0));
+  s+=`<text x="${L+pw-6}" y="${sy(o.P0)-5}" font-size="11.5" text-anchor="end" fill="#374151">P* = ${nf(o.P0,0)}</text>`;
+  s+=`<text x="${L+pw-6}" y="${sy(r.Ps)-5}" font-size="11.5" text-anchor="end" fill="#111827" font-weight="600">Ps = ${nf(r.Ps,0)}</text>`;
+  const lab=[[Qd,"Qd′",32],[Q0,"Q*",42],[Qs,"Qs′",32]];
+  lab.forEach(([v,t,dy])=>{s+=`<text x="${sx(v)}" y="${T+ph+dy}" font-size="11.5" text-anchor="middle" fill="#111827" font-weight="600">${t}</text>`;});
+  s+=`<text x="${(sx(Qd)+sx(Qs))/2}" y="${sy(r.Ps)-18}" font-size="12" text-anchor="middle" fill="#1d4ed8" font-weight="600">Qg = ${nf(r.Qg/1e6,0)} kt</text>`;
+  s+=`<line x1="${sx(Qd)}" y1="${sy(r.Ps)-12}" x2="${sx(Qs)}" y2="${sy(r.Ps)-12}" stroke="#1d4ed8"/>`;
+  const dtop=Math.max(Math.min(y1,y1),y0);
+  s+=`<text x="${sx(Dq(y1*0.97))+8}" y="${sy(y1*0.97)+12}" font-size="13" font-weight="700" fill="#1d4ed8">D</text>`;
+  s+=`<text x="${sx(Sq(y1*0.97))+8}" y="${sy(y1*0.97)+12}" font-size="13" font-weight="700" fill="#c2410c">S</text>`;
+  s+=`<text x="${L+pw/2}" y="${H-2}" font-size="12" text-anchor="middle" fill="#374151">Quantity (thousand t)</text>`;
+  s+=`<text transform="translate(16 ${T+ph/2}) rotate(-90)" font-size="12" text-anchor="middle" fill="#374151">Farm-gate price (KRW/kg)</text>`;
+  return s+`</svg>`;
+}
+
+/* ---------- history chart ---------- */
+function hist(){
+  const yrs=[2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025,2026];
+  const prod=[4327,4197,3972,3868,3744,3507,3882,3764,3702,3585,3539,3508];
+  const pr=[152158,129807,153213,193568,189964,216484,214138,186566,202797,184700,230940,null];
+  const iso={2017:'370',2021:'370',2022:'350',2023:'(200)',2024:'200'};
+  const W=780,H=330,L=60,R=60,T=24,B=40,pw=W-L-R,ph=H-T-B,bw=pw/yrs.length;
+  const py=v=>T+ph-(v-3000)/(4600-3000)*ph, pz=v=>T+ph-(v-100000)/(250000-100000)*ph;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:860px;background:#fff;border:1px solid #e5e7eb;border-radius:8px">`;
+  for(let v=3000;v<=4600;v+=400)s+=`<line x1="${L}" x2="${L+pw}" y1="${py(v)}" y2="${py(v)}" stroke="#eef0f3"/><text x="${L-6}" y="${py(v)+4}" font-size="11" text-anchor="end" fill="#6b7280">${nf(v,0)}</text>`;
+  for(let v=100000;v<=250000;v+=50000)s+=`<text x="${L+pw+6}" y="${pz(v)+4}" font-size="11" fill="#c2410c">${nf(v/1000,0)}k</text>`;
+  yrs.forEach((y,i)=>{const x=L+i*bw;s+=`<rect x="${x+6}" y="${py(prod[i])}" width="${bw-12}" height="${T+ph-py(prod[i])}" fill="#99d5cf"/><text x="${x+bw/2}" y="${T+ph+16}" font-size="11" text-anchor="middle" fill="#374151">${y}</text>`;
+    if(iso[y])s+=`<text x="${x+bw/2}" y="${py(prod[i])-5}" font-size="10.5" text-anchor="middle" fill="${y===2023?'#9ca3af':'#7c3aed'}" font-weight="700">${iso[y]}</text>`;});
+  let d='';pr.forEach((v,i)=>{if(v!=null)d+=(d?'L':'M')+(L+i*bw+bw/2)+','+pz(v);});
+  s+=`<path d="${d}" fill="none" stroke="#c2410c" stroke-width="2.5"/>`;
+  pr.forEach((v,i)=>{if(v!=null)s+=`<circle cx="${L+i*bw+bw/2}" cy="${pz(v)}" r="3.5" fill="#c2410c"/>`;});
+  s+=`<text x="${L}" y="14" font-size="11.5" fill="#0f766e">Production (kt, bars)</text><text x="${W-R}" y="14" font-size="11.5" text-anchor="end" fill="#c2410c">Harvest price (KRW/80 kg, line)</text>
+  <text x="${L+pw/2}" y="${H-4}" font-size="11" text-anchor="middle" fill="#7c3aed">purple labels = market isolation by crop year (kt); grey = post-harvest purchase, not isolation</text></svg>`;
+  $('histChart').innerHTML=s;
+}
+
+/* ---------- renderers ---------- */
+function kpi(l,v,sub){return `<div class="kpi"><small>${l}</small><b>${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;}
+function shade(){return {cs:$('sCS').checked,ps:$('sPS').checked,g:$('sG').checked,dwl:$('sDWL').checked,letters:true};}
+function table(head,rows,cls){return `<table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(r=>`<tr class="${r.hl?'hl':''}">${(r.c||r).map((c,i)=>`<td class="${i===0||r.l&&r.l.includes(i)?'l':''}">${c}</td>`).join('')}</tr>`).join('')}</table>`;}
+
+function welfareRows(r){
+  const rows=[
+   {c:['Change in consumer surplus ΔCS',M(r.dCS),'Consumers lose: −ΔP·(Q*+Qd′)/2']},
+   {c:['Change in producer surplus ΔPS',M(r.dPS),'Producers gain: ΔP·(Q*+Qs′)/2']},
+   {c:['Government cost G',M(r.G),'Net purchase cost (Ps − v)·Qg'+(S.storOn?' + storage':' (storage excluded)')]},
+   {c:['&nbsp;&nbsp;of which net purchase cost',M(r.purchase),`(Ps − v) × Qg, v = ${nf(S.v,0)} KRW/kg`]},
+   {c:['&nbsp;&nbsp;of which storage + insurance',M(r.storage),S.storOn?`Qg × (${nf(S.fee+S.ins,2)} KRW/t/day) × ${S.days} days`:'Storage toggle is off']},
+   {hl:1,c:['Net welfare change ΔW = ΔCS + ΔPS − G',M(r.dW),'Negative = society as a whole loses']},
+   {hl:1,c:['Deadweight loss DWL = −ΔW',M(r.DWL),S.v>0?'After resale at v':'Disposal revenue assumed zero (slide 6: b + d + e)']},
+   {hl:1,c:['Transfer efficiency ΔPS / (G − ΔCS)',nf(r.TE*100,1)+' %','Producer gain per KRW 1 of taxpayer cost + consumer loss']}];
+  rows.forEach(x=>x.l=[2]);return rows;
+}
+
+function renderT2(){
+  const [r,o]=run();
+  const ret=S.sa; // farm-to-retail transmission
+  $('kpis2').innerHTML=kpi('Farm price after policy',nf(r.Ps,0)+' KRW/kg',`${nf(r.Ps*80,0)} KRW/80 kg (${r.pctP>=0?'+':''}${nf(r.pctP,1)} %)`)+
+   kpi('Government purchase Qg',nf(r.Qg/1e9*1000,0)+' kt',`${nf(r.Qg/1e9/o.Q0*1000*100,1)} % of output`)+
+   kpi('Government cost G',M(r.G)+' '+unitName().replace('KRW ','KRW '),S.storOn?'incl. storage':'purchase only')+
+   kpi('Retail price change',`≈ ${nf(ret*r.pctP,2)} %`,`Sa × farm change (Sa = ${nf(ret,3)})`)+
+   kpi('Deadweight loss',M(r.DWL),unitName());
+  $('dia2').innerHTML=diagram(r,o,$('zoom2').checked,{});
+  const pq=[['Farm-gate (producer) price, KRW/kg',nf(o.P0,1),nf(r.Ps,1),(r.pctP>=0?'+':'')+nf(r.pctP,2)+' %'],
+   ['Price paid by buyers at farm-gate level, KRW/kg',nf(o.P0,1),nf(r.Ps,1),(r.pctP>=0?'+':'')+nf(r.pctP,2)+' %'],
+   ['Retail price change (≈ Sa × farm change)','—','—','≈ '+nf(ret*r.pctP,2)+' %'],
+   ['Production, kt',nf(o.Q0,0),nf(r.Qs/1e6,0),nf((r.Qs/r.Q-1)*100,2)+' %'],
+   ['Consumption, kt',nf(o.Q0,0),nf(r.Qd/1e6,0),nf((r.Qd/r.Q-1)*100,2)+' %'],
+   ['Government stock added (Qg), kt','0',nf(r.Qg/1e6,0),'—'],
+   ['Imports, kt (closed-economy assumption)','0','0','—'],
+   ['Government cost G, '+unitName(),'0',M(r.G),'—']];
+  $('tblPQ').innerHTML=table(['Variable','Baseline (2024)','With policy','Change'],pq);
+  const e=etaEff();
+  const el=[['Demand η used in model',nf(e,3),'−0.14 to −0.54','FAPRI-ISU value in Soon, Westhoff &amp; Thompson (2019), JAAE 51(3), Table 1 (−0.54). Korean comparisons: KREI-KASMO −0.29 (Soon, Westhoff, Han &amp; Thompson 2019, JRD 42 SI); KREI-ASMO 2008 −0.14 (consumer price)','Domestic rice price (2,293 KRW/kg in the paper; close to farm-gate)','Not stated'],
+   ['Demand η (alternative)','−0.214','−0.14 to −0.29','곽대영·한석호 (2023), 농업과학연구 50(4): 629–643, Table 5; consumer price, 1989–2020','Retail (use derived demand)','Sensitivity only'],
+   ['Supply ε short run (preset)','0.10','0.10 to 0.20','곽대영·한석호 (2023) Table 2: acreage elasticity to expected net return 0.100 (1992–2022). Range: KREI-ASMO 2008 acreage 0.16; KREI-ASMO 0.2 cited by 사공용 (2006)','Farm-gate (acreage; yield on trend)','Short run (one year)'],
+   ['Supply ε long run (preset)','0.30','0.30 to 0.92','FAPRI-ISU value in Soon et al. (2019), Table 1. Upper end: 곽대영·한석호 (2023) short-run 0.100 ÷ adjustment 0.109 ≈ 0.92 (computed, not reported)','Farm-gate','Long run'],
+   ['Supply ε currently set',nf(S.eps,2),'0.02 to 1.00','User setting','Farm-gate',S.eps<0.25?'Short run':'Long run'],
+   ['Farm-to-retail share Sa',nf(S.sa,3),'0.74 to 0.92','2024 farm-gate 186,532 ÷ retail 213,980 (MAFRA data) = 0.872; KREI 이슈+ 44: 0.916 (Oct 2025); aT 25.9 % → 0.741 (lower bound)','Farm-gate → retail','—'],
+   ['Substitution σ',nf(S.sig,2),'0 to 1','Assumption: fixed proportions in milling (Gardner 1975, AJAE 57(3) derived-demand framework)','Marketing inputs','—'],
+   ['Derived demand ηa = Sa·η − (1−Sa)·σ',nf(S.sa*S.eta-(1-S.sa)*S.sig,3),'—','With η = −0.54, Sa = 0.872, σ = 0 → −0.471',S.derOn?'In use':'Not used','—']];
+
+  el.forEach(x=>x.l=[3,4,5]);
+  $('tblEl').innerHTML=table(['Parameter','Value','Plausible range','Source','Market level','Run'],el);
+}
+
+function renderT3(){
+  const [r,o]=run();
+  $('dia3').innerHTML=diagram(r,o,$('zoom3').checked,shade());
+  $('diaNote').innerHTML=$('zoom3').checked?'Axes are truncated for readability, so the G and DWL areas are drawn from the axis floor and are <b>not</b> to scale; the table below gives the exact values. Uncheck "Zoom axes" for true proportions. Letters a–e follow Lecture 11 slide 6; DWL region = b + d + e = Qg × (P* + Ps)/2 (storage excluded, v = 0).':'Axes start at zero: areas are to scale. Letters a–e follow Lecture 11 slide 6; DWL = b + d + e.';
+  $('sideW').innerHTML='<div class="u">'+unitName()+'</div>'+table(['Measure','Value'],[
+    {c:['ΔCS',M(r.dCS)]},{c:['ΔPS',M(r.dPS)]},{c:['G',M(r.G)]},{hl:1,c:['Net welfare change',M(r.dW)]},{hl:1,c:['DWL',M(r.DWL)]},{c:['Transfer efficiency',nf(r.TE*100,1)+' %']}]);
+  $('tblW').innerHTML=table(['Measure','Value ('+unitName()+')','Meaning'],welfareRows(r));
+  const rp=(S.derOn?S.sa:BASE.Sa)*r.pctP;
+  $('who').innerHTML=`<ul><li><b>Gain:</b> farmers, producer surplus +${M(r.dPS)} ${unitName()} (farm price ${r.pctP>=0?'+':''}${nf(r.pctP,1)} %).</li>
+  <li><b>Lose:</b> consumers, surplus ${M(r.dCS)} ${unitName()} (retail price ≈ +${nf(rp,2)} %).</li>
+  <li><b>Pay:</b> taxpayers, ${M(r.G)} ${unitName()}${S.storOn?` (incl. ${M(r.storage)} storage)`:''}.</li>
+  <li><b>Net:</b> society loses ${M(r.DWL)} ${unitName()}. For each KRW 1 of taxpayer cost plus consumer loss, farmers gain KRW ${nf(r.TE,2)}.</li></ul>`;
+  if(S.hhAuto) S.hh.forEach(h=>h.share=riceSpendMonth()*(h.food/FOOD_AVG)/(h.spend*1e4)*100);
+  const rows=S.hh.map((h,i)=>{const burden=h.share*rp/100;return {c:[h.n,`<input type="number" data-hh="${i}" data-f="spend" value="${h.spend}" step="0.1" style="width:90px">`,`<input type="number" data-hh="${i}" data-f="share" value="${nf(h.share,3).replace(/,/g,'')}" step="0.01" style="width:80px">`,'+'+nf(rp,2)+' %','+'+nf(burden,3)+' %','+'+nf(h.spend*1e4*burden/100,0)+' KRW']};});
+  $('hh').innerHTML=table(['Household group','Monthly spending (10,000 KRW)','Rice share of spending (%)','Retail price change','Burden (% of spending)','Extra cost per month'],rows)+
+  `<p class="note">Monthly consumption spending and food spending: KOSIS, 소득5분위별 가구당 가계수지 (전국, 1인이상), 2024 annual (Q1: 1,307,019 and 289,810 KRW; Q5: 4,948,678 and 632,002; all households: 2,890,478 and 440,518). <b>Rice shares are estimates</b>${S.hhAuto?'':' (edited by user)'}: average household rice spending = household rice purchases 1,254 kt (KREI 이슈+ 44, 2024) × retail price P*/Sa (${nf(BASE.P0/S.sa,0)} KRW/kg) ÷ 22,997 thousand households (2024 census) = ${nf(riceSpendMonth(),0)} KRW per month, which is ${nf(riceSpendMonth()/FOOD_AVG*100,2)} % of average food spending. Each quintile's rice spending is assumed to be the same share of its food spending. A per-person allocation (household size 1.36 vs 3.21) gives almost the same result (0.56 % and 0.35 %).</p>`;
+  document.querySelectorAll('[data-hh]').forEach(el=>el.addEventListener('change',e=>{if(el.dataset.f==='share')S.hhAuto=false;S.hh[+el.dataset.hh][el.dataset.f]=parseFloat(el.value)||0;renderT3();}));
+  // SR vs LR
+  const [a]=run({eps:0.10,mode:'price'}),[b]=run({eps:0.30,mode:'price'});
+  const [aq]=run({eps:0.10,mode:'qty'}),[bq]=run({eps:0.30,mode:'qty'});
+  const f=(x,y)=>`${y>=x?'+':''}${nf((y/x-1)*100,1)} %`;
+  const L=[['Farm price change',nf(a.pctP,1)+' %',nf(b.pctP,1)+' %','—'],['Government purchase Qg (kt)',nf(a.Qg/1e9*1000,1),nf(b.Qg/1e9*1000,1),f(a.Qg,b.Qg)],
+   ['ΔCS',M(a.dCS),M(b.dCS),f(Math.abs(a.dCS),Math.abs(b.dCS))],['ΔPS',M(a.dPS),M(b.dPS),f(a.dPS,b.dPS)],['Government cost G',M(a.G),M(b.G),f(a.G,b.G)],
+   ['Net welfare change',M(a.dW),M(b.dW),f(-a.dW,-b.dW)],['Deadweight loss',M(a.DWL),M(b.DWL),f(a.DWL,b.DWL)],['Transfer efficiency',nf(a.TE*100,1)+' %',nf(b.TE*100,1)+' %',nf((b.TE-a.TE)*100,1)+' pp']];
+  $('srlr').innerHTML=`<div class="note" style="margin-bottom:4px">Support price held at +${nf(S.pct,1)} % above P* (set it with the support-price slider). Holding the price, farmers' planting response raises the purchase needed.</div>`+table(['Result ('+unitName()+')','Short run (ε = 0.10)','Long run (ε = 0.30)','Change'],L)+`<p class="note">If instead the purchase is fixed at ${nf(S.qg,0)} kt, the price rises +${nf(aq.pctP,1)} % (short run) vs +${nf(bq.pctP,1)} % (long run), and G is ${M(aq.G)} vs ${M(bq.G)} ${unitName()}.</p>`;
+  renderSens();
+}
+
+const METRICS={G:['Government cost G',r=>r.G,v=>M(v)],Qg:['Government purchase Qg (kt)',r=>r.Qg/1e9*1000*1e0,v=>nf(v,1)],dPS:['Producer surplus change ΔPS',r=>r.dPS,v=>M(v)],dCS:['Consumer surplus change ΔCS',r=>r.dCS,v=>M(v)],DWL:['Deadweight loss DWL',r=>r.DWL,v=>M(v)],TE:['Transfer efficiency',r=>r.TE*100,v=>nf(v,1)+' %']};
+function renderSens(){
+  const k=$('sensM').value,[lab,fn,fm]=METRICS[k],eps=[0.10,0.20,0.30,0.50],pc=[5,10,15];
+  const rows=eps.map(e=>[`ε = ${nf(e,2)}${e===0.1?' (short run)':e===0.2?' (short-run upper)':e===0.3?' (long run)':' (long-run sensitivity)'}`,...pc.map(p=>fm(fn(run({eps:e,mode:'price',pct:p})[0])))]);
+  $('sens').innerHTML=`<div class="note" style="margin-bottom:4px"><b>${lab}</b>${k==='Qg'||k==='TE'?'':' — '+unitName()}, η = ${nf(etaEff(),2)}, storage ${S.storOn?'on':'off'}</div>`+table(['Supply elasticity \\ Support price above P*',...pc.map(p=>`+${p} % (${nf(BASE.P0*(1+p/100),1)} KRW/kg)`)],rows);
+}
+
+function renderT4(){
+  const o={P0:BASE.P0,Q0:BASE.Q0,eta:-0.54,mode:'price',pct:10,v:0,stor:{on:false,fee:165,ins:1.96,days:365}};
+  // Validation 1: Lecture 11 slide 6 area decomposition (eps = 0.20 base case)
+  const z=compute({...o,eps:0.10}),E8=1e8,Qs0=o.Q0*1e6;
+  const A=z.dP*z.Qd,B=0.5*z.dP*(Qs0-z.Qd),C=0.5*z.dP*(z.Qs-z.Qd),D=0.5*z.dP*(z.Qs-Qs0),Ee=o.P0*z.Qg;
+  const okk=(x,y)=>Math.abs(x-y)<1e-6*Math.max(1,Math.abs(y))?'<span class="ok">✓</span>':'<span class="bad">✗</span>';
+  const f8=v=>nf(v/E8,1);
+  $('valid11').innerHTML=`<p class="note">Base case η = −0.54, ε = 0.10, support price +10 %, v = 0, storage off. Areas: a = ${f8(A)}, b = ${f8(B)}, c = ${f8(C)}, d = ${f8(D)}, e = ${f8(Ee)} (억원).</p>`+
+   table(['Slide 6 identity','From areas (억원)','From model formulas (억원)','Match'],[
+    ['ΔCS = −(a+b)',f8(-(A+B)),f8(z.dCS),okk(-(A+B),z.dCS)],
+    ['ΔPS = +(a+b+c)',f8(A+B+C),f8(z.dPS),okk(A+B+C,z.dPS)],
+    ['G = b+c+d+e',f8(B+C+D+Ee),f8(z.G),okk(B+C+D+Ee,z.G)],
+    ['Net = −(b+d+e)',f8(-(B+D+Ee)),f8(z.dW),okk(-(B+D+Ee),z.dW)],
+    ['Lecture 3 shortcut: P̂ = (Qg/Q*)/(ε − η), Qg = 200 kt',nf((200/o.Q0)/(0.10+0.54)*100,2)+' %',nf(compute({...o,eps:0.10,mode:'qty',qgKt:200}).pctP,2)+' %',okk((200/o.Q0)/(0.10+0.54)*100,compute({...o,eps:0.10,mode:'qty',qgKt:200}).pctP)]]);
+  const a=compute({...o,eps:0.10}),b=compute({...o,eps:0.30});
+  const E=1e8;
+  const rows=[['SR purchase Qg (kt)','229.4',nf(a.Qg/1e9*1000,1),229.4],['SR government cost G (억원)','5,884.7',nf(a.G/E,1),5884.7],['SR ΔCS (억원)','−8,133.3',nf(a.dCS/E,1),-8133.3],['SR ΔPS (억원)','8,400.8',nf(a.dPS/E,1),8400.8],['SR DWL (억원)','5,617.2',nf(a.DWL/E,1),5617.2],['SR transfer efficiency (%)','59.9',nf(a.TE*100,1),59.9],
+   ['LR purchase Qg (kt)','301.1',nf(b.Qg/1e9*1000,1),301.1],['LR government cost G (억원)','7,723.7',nf(b.G/E,1),7723.7],['LR DWL (억원)','7,372.6',nf(b.DWL/E,1),7372.6],['LR transfer efficiency (%)','53.5',nf(b.TE*100,1),53.5]];
+  const vals=[a.Qg/1e9*1000,a.G/E,a.dCS/E,a.dPS/E,a.DWL/E,a.TE*100,b.Qg/1e9*1000,b.G/E,b.DWL/E,b.TE*100];
+  $('valid').innerHTML=table(['Output','Team file (hand calculation)','This app','Match'],rows.map((r,i)=>[r[0],r[1],r[2],Math.abs(vals[i]-r[3])<0.06?'<span class="ok">✓</span>':'<span class="bad">✗</span>']))+
+  `<p class="note">ε = 0.10 and 0.30 are the short- and long-run presets.</p>`;
+  const [rq]=run({mode:'qty',qgKt:200,v:0});
+  const [r22]=run({mode:'qty',qgKt:450,Q0:3764,v:0});
+  const krei=200/BASE.Q0*0.55*100, kh=200/BASE.Q0*1.116*100;
+  $('reality').innerHTML=`<ul>
+  <li><b>2024 crop (limit):</b> the actual 2024 isolation volume (200 kt) with the current elasticities (η = ${nf(etaEff(),2)}, ε = ${nf(S.eps,2)}) implies a farm price change of <b>+${nf(rq.pctP,1)} %</b>. The actual harvest-season price fell 8.9 % (202,797 → 184,700 KRW/80 kg). A single-year static model has no carry-over stocks or expectations, and the no-policy price is unobserved, so this shows the model's limits rather than an arithmetic error.</li>
+  <li><b>2022 crop (supports the model):</b> when MAFRA announced 450 kt of isolation in Sept 2022 it expected prices to rise by up to 18 %. With 2022 output (3,764 kt) as Q*, the model gives <b>+${nf(r22.pctP,1)} %</b>.</li>
+  <li><b>KREI price flexibility (against the model):</b> KREI's harvest-price model (1 % more supply → 0.55 % lower price) implies only <b>+${nf(krei,1)} %</b> for 200 kt; 곽대영·한석호 (2023)'s flexibility of 1.116 implies <b>+${nf(kh,1)} %</b>. The model sits at the upper end of this range, so its price and consumer-loss results are best read as upper-end estimates.</li>
+  <li><b>2025 crop:</b> after old-crop stocks fell to about 8 kt, the harvest average rose 25.0 % to 230,940 KRW/80 kg, a record.</li></ul>`;
+}
+
+function csv(){
+  const [r]=run();const rows=[['Measure','Value ('+unitName()+')']].concat(welfareRows(r).map(x=>[x.c[0].replace(/&nbsp;/g,''),x.c[1]]));
+  const t=rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download='welfare_results.csv';a.click();
+}
+
+function sync(){
+  $('pctV').textContent=nf(S.pct,1)+' %';$('qgV').textContent=nf(S.qg,0)+' kt';$('etaV').textContent=nf(S.eta,2);$('epsV').textContent=nf(S.eps,2);$('saV').textContent=nf(S.sa,3);$('sigV').textContent=nf(S.sig,2);
+  $('lvlPrice').style.display=S.mode==='price'?'':'none';$('lvlQty').style.display=S.mode==='qty'?'':'none';
+  $('derBox').style.display=S.derOn?'':'none';$('storBox').style.display=S.storOn?'':'none';
+  document.querySelectorAll('#modeBtns button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.mode));
+}
+function all(){sync();renderT2();renderT3();renderT4();}
+
+/* ---------- wiring ---------- */
+function bind(id,key,parse=parseFloat,ev='input'){$(id).addEventListener(ev,()=>{S[key]=parse($(id).value);if(S[key]!==S[key])S[key]=0;all();});}
+bind('pct','pct');bind('qg','qg');bind('eta','eta');bind('eps','eps');bind('sa','sa');bind('sig','sig');bind('fee','fee');bind('ins','ins');bind('days','days');
+$('unit').addEventListener('change',()=>{S.unit=parseFloat($('unit').value);all();});
+$('derOn').addEventListener('change',()=>{S.derOn=$('derOn').checked;all();});
+$('storOn').addEventListener('change',()=>{S.storOn=$('storOn').checked;all();});
+document.querySelectorAll('#modeBtns button').forEach(b=>b.addEventListener('click',()=>{S.mode=b.dataset.m;all();}));
+document.querySelectorAll('#presetBtns button').forEach(b=>b.addEventListener('click',()=>{
+  const p=b.dataset.p;
+  if(p==='sr'||p==='lr'){S.eps=p==='sr'?0.10:0.30;S.eta=-0.54;S.derOn=false;}
+  if(p==='alt'){S.eta=-0.214;S.derOn=true;}
+  if(p==='reset'){Object.assign(S,{eta:-0.54,eps:0.10,derOn:false,sa:0.872,sig:0,mode:'qty',pct:10,qg:200,storOn:false,fee:165,ins:1.96,days:365,v:0,hhAuto:true});
+    [['pct',10],['qg',200],['sa',0.872],['sig',0],['fee',165],['ins',1.96],['days',365]].forEach(([k,v])=>$(k).value=v);$('storOn').checked=false;}
+  $('derOn').checked=S.derOn;$('eps').value=S.eps;$('eta').value=S.eta;all();}));
+document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('show',p.id===b.dataset.t));}));
+['zoom2'].forEach(i=>$(i).addEventListener('change',renderT2));
+['sCS','sPS','sG','sDWL','zoom3'].forEach(i=>$(i).addEventListener('change',renderT3));
+
+$('csvBtn').addEventListener('click',csv);
+Object.entries(METRICS).forEach(([k,v])=>{const op=document.createElement('option');op.value=k;op.textContent=v[0];$('sensM').appendChild(op);});
+$('sensM').addEventListener('change',renderSens);
+hist();all();
+</script></body></html>
